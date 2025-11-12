@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+    <script type="text/javascript" src="data.js"></script>
+    <link href="./output.css" rel="stylesheet" />
+  </head>
+  <body class="text-gray-700 p-2"></body>
+
+  <script>
+    let fields = {
+      motorizare: { displayName: "Motorizare" },
+      transmisie: { displayName: "Transmisie" },
+      combustibil: { displayName: "Combustibil" },
+      pret_euro: { displayName: "Pret Euro" },
+      pret_euro_fara_tva: { displayName: "Pret Euro fara TVA" },
+      pret_lei: { displayName: "Pret Lei" },
+      pret_lei_fara_tva: { displayName: "Pret Lei fara TVA" },
+      id: { displayName: "ID" },
+    };
+
+    let tableState = {
+      sortedBy: "none", // ascending, descending
+      sortedByField: null,
+      data: data,
+    };
+
+    let tableContainer = document.createElement("div");
+    tableContainer.className = "w-full overflow-x-auto";
+    document.body.appendChild(tableContainer);
+
+    updateTable(tableContainer, tableState);
+
+    function addItemAfter(parentNode, item) {
+      let modal = createAddItemModal(parentNode, item, tableState);
+      document.body.appendChild(modal);
+      return;
+    }
+
+    function createAddItemModal(parentNode, currentItem, tableState) {
+      let modal = document.createElement("div");
+      modal.className =
+        "absolute top-0 left-0 w-full h-full bg-black/75 flex items-center justify-center";
+
+      modal.onclick = (e) => {
+        if (e.target === modal) {
+          document.body.removeChild(modal);
+        }
+      };
+
+      let modalContent = document.createElement("div");
+      modalContent.className =
+        "bg-white min-w-[600px] p-6 rounded shadow-lg flex flex-col gap-4";
+
+      Object.keys(fields).forEach((key) => {
+        if (key === "id") return;
+        let field = fields[key];
+
+        let label = document.createElement("label");
+        label.textContent = `${field.displayName}*`;
+
+        let input = document.createElement("input");
+        input.type = "text";
+        input.name = key;
+        input.className = "border p-2 rounded w-full";
+        input.placeholder = `Introdu ${field.displayName}.`;
+        input.required = true;
+        input.oninput = () => {
+          let responseMessage = modalContent.querySelector("#response-message");
+          if (responseMessage) {
+            modalContent.removeChild(responseMessage);
+          }
+        };
+
+        modalContent.appendChild(label);
+        modalContent.appendChild(input);
+      });
+
+      let response = document.createElement("div");
+      response.id = "response-message";
+      response.textContent = "Toate campurile sunt obligatorii!";
+      response.className = "text-red-500";
+
+      let applyButton = document.createElement("button");
+      applyButton.textContent = `Introdu dupa randul ${currentItem.motorizare}`;
+      applyButton.className = "bg-blue-500 text-white p-2 rounded mt-4";
+      applyButton.onclick = () => {
+        let newItem = {};
+        Object.keys(fields).forEach((field) => {
+          if (field === "id") return;
+          let inputElement = modalContent.querySelector(
+            `input[name="${field}"]`
+          );
+          newItem[field] = inputElement.value;
+        });
+
+        if (Object.values(newItem).some((v) => !v)) {
+          modalContent.appendChild(response);
+          return;
+        }
+
+        let currentIndex = tableState.data.findIndex(
+          (i) => i.id === currentItem.id
+        );
+        let nextIndex = (currentIndex + 1) % tableState.data.length;
+
+        if (!nextIndex) {
+          tableState.data.push(newItem);
+        } else {
+          tableState.data.splice(nextIndex, 0, newItem);
+        }
+
+        updateTable(parentNode, tableState);
+        document.body.removeChild(modal);
+      };
+      modalContent.appendChild(applyButton);
+
+      modal.appendChild(modalContent);
+
+      return modal;
+    }
+
+    function removeItem(parentNode, item, tableState) {
+      let itemIndex = tableState.data.findIndex((i) => i.id === item.id);
+      if (itemIndex > -1) {
+        tableState.data.splice(itemIndex, 1);
+        updateTable(parentNode, tableState);
+      }
+    }
+
+    function createDeleteModal(parentNode, item) {
+      let modal = document.createElement("div");
+      modal.className =
+        "absolute top-0 left-0 w-full h-full bg-black/75 flex items-center justify-center";
+
+      let modalContent = document.createElement("div");
+      modalContent.className =
+        "bg-white max-w-[400px] p-6 rounded shadow-lg flex flex-col gap-4";
+
+      modalContent.appendChild(
+        document.createTextNode(
+          `Esti sigur ca vrei sa stergi itemul cu proprietatile: motorizare ${item.motorizare}, transmisie ${item.transmisie}, combustibil ${item.combustibil}?`
+        )
+      );
+
+      modal.onclick = (e) => {
+        if (e.target === modal) {
+          document.body.removeChild(modal);
+        }
+      };
+      let optionsContainer = document.createElement("div");
+      optionsContainer.className = "flex flex-col gap-2";
+      let cancelButton = document.createElement("button");
+      cancelButton.textContent = "Anuleaza";
+      cancelButton.className =
+        "bg-gray-500 text-white p-2 rounded cursor-pointer";
+      cancelButton.onclick = () => {
+        document.body.removeChild(modal);
+      };
+      optionsContainer.appendChild(cancelButton);
+
+      let confirmButton = document.createElement("button");
+      confirmButton.textContent = "Sterge";
+      confirmButton.className =
+        "bg-red-500 text-white p-2 rounded cursor-pointer";
+      confirmButton.onclick = () => {
+        removeItem(parentNode, item, tableState);
+        document.body.removeChild(modal);
+      };
+      optionsContainer.appendChild(confirmButton);
+      modalContent.appendChild(optionsContainer);
+
+      modal.appendChild(modalContent);
+      return modal;
+    }
+
+    function updateTable(parentNode, tableState) {
+      let table = parentNode.querySelector("table");
+
+      if (!table || table.tagName.toLowerCase() !== "table") {
+        table = document.createElement("table");
+        table.className = "whitespace-nowrap min-w-[1200px] border-collapse";
+        parentNode.appendChild(table);
+      } else {
+        while (table.firstChild) table.removeChild(table.firstChild);
+      }
+
+      function createHeader(item) {
+        let header = document.createElement("tr");
+        header.className = "border-b-1 border-slate-500 text-slate-900";
+
+        let mappedFields = Object.entries(fields).map(([key, value]) => ({
+          key,
+          displayName: value.displayName,
+        }));
+
+        for (let field of mappedFields) {
+          if (field.key === "id") continue;
+          let cell = document.createElement("th");
+          cell.className = "p-2 odd:bg-slate-200 even:bg-slate-100";
+          let cellButton = document.createElement("button");
+          cellButton.className =
+            "flex w-full min-w-[128px] justify-between cursor-pointer";
+
+          let fieldContainer = document.createElement("div");
+          fieldContainer.textContent = field.displayName;
+          let sortContainer = document.createElement("div");
+
+          let sortIndicator =
+            tableState.sortedByField === field.key
+              ? tableState.sortedBy === "ascending"
+                ? "▲"
+                : tableState.sortedBy === "descending"
+                ? "▼"
+                : ""
+              : "";
+
+          sortContainer.textContent = sortIndicator;
+
+          cell.appendChild(cellButton);
+          cellButton.appendChild(fieldContainer);
+          cellButton.appendChild(sortContainer);
+
+          cell.onclick = () => {
+            switch (tableState.sortedBy) {
+              case "none":
+                tableState.sortedBy = "ascending";
+                tableState.data.sort((a, b) =>
+                  a[field.key] < b[field.key] ? -1 : 1
+                );
+                break;
+              case "ascending":
+                tableState.sortedBy = "descending";
+                tableState.data.sort((a, b) =>
+                  b[field.key] < a[field.key] ? -1 : 1
+                );
+                break;
+              case "descending":
+                tableState.sortedBy = "ascending";
+                tableState.data.sort((a, b) =>
+                  a[field.key] < b[field.key] ? -1 : 1
+                );
+                break;
+            }
+            tableState.sortedByField = field.key;
+            console.log("Sorting by", field.key);
+
+            updateTable(parentNode, tableState);
+          };
+
+          header.appendChild(cell);
+        }
+
+        let optionsHeader = document.createElement("th");
+        optionsHeader.className = "flex p-2 odd:bg-slate-200 even:bg-slate-100";
+        optionsHeader.textContent = "Actiuni";
+        header.appendChild(optionsHeader);
+
+        return header;
+      }
+
+      function createRow(item) {
+        let row = document.createElement("tr");
+        row.className = "border-b-1 border-slate-300";
+
+        item["id"] = self.crypto.randomUUID();
+
+        for (let key in item) {
+          if (key === "id") continue;
+          let cell = document.createElement("td");
+          cell.className = "p-2";
+          cell.textContent = item[key];
+
+          row.appendChild(cell);
+        }
+
+        let optionsContainer = document.createElement("td");
+        optionsContainer.className = "flex";
+
+        let addButton = document.createElement("button");
+        addButton.className = "flex p-2 hover:bg-slate-200";
+        addButton.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M18 15L17.999 18H21V20H17.999L18 23H16L15.999 20H13V18H15.999L16 15H18ZM11 18V20H3V18H11ZM21 11V13H3V11H21ZM21 4V6H3V4H21Z" fill="#384152"/>
+</svg>
+`;
+
+        addButton.onclick = () => {
+          addItemAfter(parentNode, item);
+        };
+
+        let deleteButton = document.createElement("button");
+        deleteButton.className = "flex p-2 hover:bg-slate-200";
+        deleteButton.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z" fill="#384152"/>
+</svg>
+`;
+
+        deleteButton.onclick = () => {
+          createDeleteModal(parentNode, item);
+          document.body.appendChild(createDeleteModal(parentNode, item));
+        };
+
+        let moveUpButton = document.createElement("button");
+        moveUpButton.className = "flex p-2 hover:bg-slate-200";
+        moveUpButton.innerHTML = `
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M13.0008 7.82843V20H11.0008V7.82843L5.63688 13.1924L4.22266 11.7782L12.0008 4L19.779 11.7782L18.3648 13.1924L13.0008 7.82843Z" fill="#384152"/>
+</svg>`;
+        moveUpButton.onclick = () => {
+          let currentIndex = tableState.data.findIndex((i) => i.id === item.id);
+          if (currentIndex > 0) {
+            let temp = tableState.data[currentIndex - 1];
+            tableState.data[currentIndex - 1] = data[currentIndex];
+            tableState.data[currentIndex] = temp;
+            updateTable(parentNode, tableState);
+          }
+        };
+
+        let moveDownButton = document.createElement("button");
+        moveDownButton.className = "flex p-2 hover:bg-slate-200";
+        moveDownButton.innerHTML = `
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M13.0008 16.1716L18.3648 10.8076L19.779 12.2218L12.0008 20L4.22266 12.2218L5.63688 10.8076L11.0008 16.1716V4H13.0008V16.1716Z" fill="#384152"/>
+</svg>`;
+        moveDownButton.onclick = () => {
+          let currentIndex = tableState.data.findIndex((i) => i.id === item.id);
+          if (currentIndex < tableState.data.length - 1) {
+            let temp = data[currentIndex + 1];
+            tableState.data[currentIndex + 1] = tableState.data[currentIndex];
+            tableState.data[currentIndex] = temp;
+            updateTable(parentNode, tableState);
+          }
+        };
+
+        optionsContainer.appendChild(addButton);
+        optionsContainer.appendChild(moveUpButton);
+        optionsContainer.appendChild(moveDownButton);
+        optionsContainer.appendChild(deleteButton);
+
+        row.appendChild(optionsContainer);
+
+        return row;
+      }
+
+      createHeader(tableState.data[0]);
+      table.appendChild(createHeader(tableState.data[0]));
+
+      tableState.data.forEach((item) => {
+        table.appendChild(createRow(item));
+      });
+
+      console.log(tableState);
+    }
+  </script>
+</html>
